@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_mailthrottle';
-$plugin->version = 2026112000;
+$plugin->version = 2026113000;
 $plugin->requires = 2026100500; // Moodle 5.3+ (core\hook\email\before_email_to_user).
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '1.0.0';
+$plugin->release = '1.0.1';

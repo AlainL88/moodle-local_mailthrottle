@@ -11,14 +11,14 @@ Moodle does not include a built-in rate limiter for outgoing emails. During bulk
 ## How It Works
 
 1. **Official Moodle 5.3+ Hook (`MDL-69724`)**: Registers a high-priority callback on `\core\hook\email\before_email_to_user` in `db/hooks.php`.
-2. **Atomic File-Lock Slot Reservation**: Coordinates concurrent CLI cron workers using an exclusive file lock (`$CFG->tempdir/local_mailthrottle.lock`) with zero database writes.
+2. **Cluster-Safe Slot Reservation**: Coordinates concurrent CLI cron workers and clustered Moodle nodes using Moodle's Lock API (`\core\lock\lock_config`) and an application MUC cache (`sendslot` in `db/caches.php`) with zero database writes.
 3. **Non-Blocking Lock**: Each worker reads the last scheduled send timestamp, reserves the next available slot (`lastslot + delay`), writes it back, **releases the lock immediately**, and only then calls `usleep()`. Parallel workers do not block each other while waiting for their own send slot.
 4. **Smart Bypass**: Automatically skips throttling when `$CFG->noemailever` is enabled, the email is already blocked by another hook listener, or the recipient is invalid (deleted, suspended, `nologin`, or `.invalid` address).
 
 ## Features
 
 - **Zero core hacks**: Pure `local` plugin using Moodle's official Hook API.
-- **Zero database overhead**: Uses `$CFG->tempdir/local_mailthrottle.lock` instead of DB locks/tables.
+- **Cluster-safe & zero database overhead**: Uses Moodle's Lock API (`\core\lock\lock_config`) and MUC application cache instead of custom DB tables or local file locks.
 - **CLI-only mode (default)**: Throttles cron/CLI bulk tasks while keeping interactive web requests (e.g., password resets, email confirmations) instantaneous.
 - **Configurable delay**: Set the interval in seconds under *Site administration → Server → Outgoing Mail Throttle*.
 
@@ -66,7 +66,7 @@ Navigate to *Site administration → Server → Outgoing Mail Throttle*:
 ## Cron Behavior & Reliability
 
 - **Long-running bulk tasks**: While a large batch of emails is being dispatched, the active cron task remains occupied until the batch finishes. Subsequent cron runs will skip the locked task until it completes, and other scheduled tasks sharing the same cron runner may be delayed.
-- **Interruption / restart safety**: If a cron worker is interrupted or restarted mid-batch, Moodle's task/notification queue resumes from where it left off without duplicate sends. The lock file simply stores the last reserved timestamp in `$CFG->tempdir`.
+- **Interruption / restart safety**: If a cron worker is interrupted or restarted mid-batch, Moodle's task/notification queue resumes from where it left off without duplicate sends. The MUC cache simply stores the last reserved timestamp.
 
 ## Limitations & When to Use an External SMTP Relay Instead
 

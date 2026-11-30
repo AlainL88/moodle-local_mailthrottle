@@ -17,6 +17,7 @@
 namespace local_mailthrottle;
 
 use core\hook\email\before_email_to_user;
+use core\lock\lock_config;
 
 /**
  * Hook callbacks for local_mailthrottle.
@@ -29,8 +30,8 @@ class hook_callbacks {
     /**
      * Throttle outgoing emails by spacing sends according to plugin settings.
      *
-     * Uses an atomic file lock in $CFG->tempdir to reserve the next send slot
-     * across concurrent CLI cron workers without touching the database.
+     * Uses Moodle's Lock API and application cache to reserve the next send slot
+     * across concurrent CLI cron workers and clustered nodes without touching the database.
      *
      * @param before_email_to_user $hook The before_email_to_user hook instance.
      */
@@ -96,47 +97,31 @@ class hook_callbacks {
     }
 
     /**
-     * Reserve the next send slot in the atomic lock file and return the wait time in seconds.
+     * Reserve the next send slot using Moodle's Lock API and return the wait time in seconds.
      *
      * @param int $delay Configured delay between emails in seconds.
      * @param float|null $now Optional current timestamp (microtime) for deterministic testing.
      * @return float Seconds to sleep before sending.
      */
     public static function reserve_slot(int $delay, ?float $now = null): float {
-        global $CFG;
-
-        $lockfile = $CFG->tempdir . '/local_mailthrottle.lock';
-        make_temp_directory('', false);
-        $fp = @fopen($lockfile, 'c+');
-        if (!$fp) {
-            debugging('local_mailthrottle: unable to open lock file ' . $lockfile, DEBUG_DEVELOPER);
+        $lockfactory = lock_config::get_lock_factory('local_mailthrottle');
+        $lock = $lockfactory->get_lock('sendslot', 10);
+        if (!$lock) {
+            debugging('local_mailthrottle: unable to acquire lock for sendslot', DEBUG_DEVELOPER);
             return (float)$delay;
         }
 
-        $sleeptime = 0.0;
-        $locked = flock($fp, LOCK_EX);
-        if ($locked) {
-            rewind($fp);
-            $raw = trim((string)stream_get_contents($fp));
+        try {
+            $cache = \cache::make('local_mailthrottle', 'sendslot');
+            $raw = $cache->get('nextslot');
             $lastslot = is_numeric($raw) ? (float)$raw : 0.0;
             $now = $now ?? microtime(true);
             $nextslot = max($now, $lastslot + (float)$delay);
             $sleeptime = $nextslot - $now;
 
-            ftruncate($fp, 0);
-            rewind($fp);
-            if (fwrite($fp, sprintf('%.6F', $nextslot)) === false) {
-                debugging('local_mailthrottle: unable to write slot to ' . $lockfile, DEBUG_DEVELOPER);
-            }
-            fflush($fp);
-            flock($fp, LOCK_UN);
-        } else {
-            debugging('local_mailthrottle: unable to acquire lock on ' . $lockfile, DEBUG_DEVELOPER);
-        }
-        fclose($fp);
-
-        if (!$locked) {
-            return (float)$delay;
+            $cache->set('nextslot', sprintf('%.6F', $nextslot));
+        } finally {
+            $lock->release();
         }
 
         return $sleeptime;

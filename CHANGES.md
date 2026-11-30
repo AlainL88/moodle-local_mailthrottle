@@ -2,6 +2,11 @@
 
 All notable changes to `local_mailthrottle` will be documented in this file.
 
+## [1.0.1] - 2026-11-30
+
+### Changed
+- Replaced `fopen()`/`flock()` file locking in `$CFG->tempdir` with Moodle's Lock API (`\core\lock\lock_config`) and an application MUC cache (`db/caches.php`, `sendslot`) for cluster-safe send slot reservation (addresses [#1](https://github.com/AlainL88/moodle-local_mailthrottle/issues/1)).
+
 ## [1.0.0] - 2026-11-20
 
 ### Added

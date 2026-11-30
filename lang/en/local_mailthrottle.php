@@ -31,4 +31,5 @@ $string['delayseconds'] = 'Delay between emails (seconds)';
 $string['delayseconds_desc'] = 'Minimum number of seconds between two consecutive individual emails (not per SMTP connection; e.g. 12 = max 300/hour, 36 = max 100/hour; 0 = disabled). If you use a high delay (e.g. > 30s), consider setting "SMTP session limit" (smtpmaxbulk) to 1 to avoid SMTP idle timeouts.';
 $string['clionly'] = 'Throttle CLI / cron only';
 $string['clionly_desc'] = 'Recommended: only throttle emails sent from CLI cron tasks so interactive web requests (e.g. password reset) are never delayed.';
+$string['cachedef_sendslot'] = 'Next scheduled email send slot timestamp';
 $string['privacy:metadata'] = 'The Outgoing Mail Throttle plugin does not store any personal data.';

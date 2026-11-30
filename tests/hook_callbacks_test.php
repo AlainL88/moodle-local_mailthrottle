@@ -32,27 +32,7 @@ final class hook_callbacks_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        $this->remove_lock_file();
-    }
-
-    /**
-     * Clean up lock file after each test.
-     */
-    protected function tearDown(): void {
-        $this->remove_lock_file();
-        parent::tearDown();
-    }
-
-    /**
-     * Remove the throttle lock file if present.
-     */
-    private function remove_lock_file(): void {
-        global $CFG;
-
-        $lockfile = $CFG->tempdir . '/local_mailthrottle.lock';
-        if (file_exists($lockfile)) {
-            @unlink($lockfile);
-        }
+        \cache::make('local_mailthrottle', 'sendslot')->purge();
     }
 
     /**
@@ -159,34 +139,31 @@ final class hook_callbacks_test extends \advanced_testcase {
     }
 
     /**
-     * Test atomic lockfile slot reservation and spacing calculation.
+     * Test Lock API and MUC cache slot reservation and spacing calculation.
      */
     public function test_reserve_slot_spacing(): void {
-        global $CFG;
-
         $delay = 12;
-        $lockfile = $CFG->tempdir . '/local_mailthrottle.lock';
+        $cache = \cache::make('local_mailthrottle', 'sendslot');
 
         // First email at t=1000.000000: no wait, slot reserved at 1000.000000.
         $sleep1 = hook_callbacks::reserve_slot($delay, 1000.0);
         $this->assertEqualsWithDelta(0.0, $sleep1, 0.0001);
-        $this->assertFileExists($lockfile);
-        $this->assertSame('1000.000000', trim((string)file_get_contents($lockfile)));
+        $this->assertSame('1000.000000', $cache->get('nextslot'));
 
         // Second email at t=1002.000000: waits 10.0s, slot reserved at 1012.000000.
         $sleep2 = hook_callbacks::reserve_slot($delay, 1002.0);
         $this->assertEqualsWithDelta(10.0, $sleep2, 0.0001);
-        $this->assertSame('1012.000000', trim((string)file_get_contents($lockfile)));
+        $this->assertSame('1012.000000', $cache->get('nextslot'));
 
         // Third email at t=1005.000000 (concurrent worker): waits 19.0s, slot reserved at 1024.000000.
         $sleep3 = hook_callbacks::reserve_slot($delay, 1005.0);
         $this->assertEqualsWithDelta(19.0, $sleep3, 0.0001);
-        $this->assertSame('1024.000000', trim((string)file_get_contents($lockfile)));
+        $this->assertSame('1024.000000', $cache->get('nextslot'));
 
         // Fourth email well after delay elapsed (t=1050.000000): no wait, slot resets to 1050.000000.
         $sleep4 = hook_callbacks::reserve_slot($delay, 1050.0);
         $this->assertEqualsWithDelta(0.0, $sleep4, 0.0001);
-        $this->assertSame('1050.000000', trim((string)file_get_contents($lockfile)));
+        $this->assertSame('1050.000000', $cache->get('nextslot'));
     }
 
     /**

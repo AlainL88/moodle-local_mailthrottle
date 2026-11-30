@@ -31,4 +31,5 @@ $string['delayseconds'] = 'Intervallo tra email (secondi)';
 $string['delayseconds_desc'] = 'Numero minimo di secondi tra due singole email consecutive (non tra connessioni SMTP; es. 12 = max 300/ora, 36 = max 100/ora; 0 = disabilitato). Con intervalli lunghi (es. > 30s) è consigliabile impostare "Limite sessione SMTP" (smtpmaxbulk) a 1 per evitare timeout di inattività della connessione SMTP.';
 $string['clionly'] = 'Limita solo da CLI / cron';
 $string['clionly_desc'] = 'Consigliato: applica il ritardo solo ai task cron CLI, evitando di rallentare le richieste web interattive (es. recupero password).';
+$string['cachedef_sendslot'] = 'Timestamp del prossimo slot di invio email pianificato';
 $string['privacy:metadata'] = 'Il plugin Limitazione invio email in uscita non memorizza alcun dato personale.';
